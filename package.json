@@ -1,0 +1,33 @@
+{
+  "name": "clay-scorekeeper",
+  "version": "1.0.0",
+  "description": "Mobile PWA for scoring sporting clays and 5-stand rounds",
+  "main": "server/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "wipe": "node scripts/wipe-db.js",
+    "test": "node scripts/test-parser.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "multer": "^2.5.0",
+    "sharp": "^0.34.5",
+    "tesseract.js": "^6.0.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fscctennis/Clay-scorekeeper.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/fscctennis/Clay-scorekeeper/issues"
+  },
+  "homepage": "https://github.com/fscctennis/Clay-scorekeeper#readme"
+}
