@@ -1,5 +1,3 @@
-import { db, hydrateRound } from "./db.js";
-
 function schoolYearRange(today = new Date()) {
   const y = today.getFullYear();
   const m = today.getMonth() + 1;
@@ -14,7 +12,10 @@ function schoolYearRange(today = new Date()) {
 export function resolveDateRange(query) {
   const season = query.season || "all";
   const today = new Date();
-  const iso = (d) => d.toISOString().slice(0, 10);
+  const iso = (d) => {
+    const z = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+  };
   if (season === "30") {
     const d = new Date(today);
     d.setDate(d.getDate() - 30);
@@ -51,12 +52,11 @@ function matchesFilters(round, query, range) {
   return true;
 }
 
-export function filteredRounds(query = {}) {
+export function filteredRounds(rounds, query = {}) {
   const range = resolveDateRange(query);
-  const ids = db.prepare("SELECT id FROM rounds WHERE status = 'completed' ORDER BY date ASC, id ASC").all();
-  return ids
-    .map((r) => hydrateRound(r.id))
-    .filter((round) => matchesFilters(round, query, range));
+  return rounds
+    .filter((round) => matchesFilters(round, query, range))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.id - b.id);
 }
 
 function shooterFilterId(query) {
@@ -64,8 +64,8 @@ function shooterFilterId(query) {
   return Number(query.shooterId);
 }
 
-export function computeStats(query = {}) {
-  const rounds = filteredRounds(query);
+export function computeStats(allRounds, query = {}) {
+  const rounds = filteredRounds(allRounds, query);
   const shooterId = shooterFilterId(query);
   const perShooter = new Map();
 
@@ -188,8 +188,8 @@ export function computeStats(query = {}) {
   };
 }
 
-export function csvForRounds(query = {}) {
-  const rounds = filteredRounds(query);
+export function csvForRounds(allRounds, query = {}) {
+  const rounds = filteredRounds(allRounds, query);
   const shooterId = shooterFilterId(query);
   const header = [
     "round_id",
@@ -248,5 +248,3 @@ export function csvForRounds(query = {}) {
   }
   return lines.join("\n") + "\n";
 }
-
-export { schoolYearRange };

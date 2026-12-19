@@ -166,6 +166,27 @@ function parseBirdList(text) {
     .filter(Boolean);
 }
 
+function fillStationGaps(stations, formatHint) {
+  if (stations.length < 3) return stations;
+  const max = Math.max(...stations.map((s) => s.station_number));
+  if (max > 30) return stations;
+  const map = new Map(stations.map((s) => [s.station_number, s]));
+  const known = stations.map((s) => s.bird_count).filter(Boolean);
+  const fallback =
+    known.length > 0
+      ? Math.round(known.reduce((a, b) => a + b, 0) / known.length)
+      : formatHint === "five_stand"
+        ? 5
+        : 4;
+  const filled = [];
+  for (let n = 1; n <= max; n++) {
+    filled.push(
+      map.get(n) || { station_number: n, bird_count: fallback, hits: [] }
+    );
+  }
+  return filled;
+}
+
 function fillDefaults(stations, formatHint) {
   if (!stations.length) {
     if (formatHint === "five_stand") {
@@ -229,6 +250,7 @@ export function parseScorecardText(rawText, { completed = false } = {}) {
   }
 
   const format = detectFormat(text, stations.length);
+  stations = fillStationGaps(stations, format);
   stations = fillDefaults(stations, format);
 
   if (!stations.length && format === "five_stand") {

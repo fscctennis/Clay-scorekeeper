@@ -1,3 +1,5 @@
+import { api, downloadFile } from "./api.js";
+
 const COLORS = ["#c2410c", "#1d4e89", "#157a3a", "#7c3aed", "#b45309", "#0f766e", "#be123c", "#334155"];
 const FORMAT_LABEL = {
   sporting_clays: "Sporting Clays",
@@ -40,6 +42,7 @@ function emptyDraft() {
     shooter_ids: [],
     stations: fiveStandStations(),
     scorecard_path: "",
+    scorecard_preview: "",
     preview: "",
     ocrBusy: false,
     ocrNote: "",
@@ -58,6 +61,7 @@ function emptyBackfill() {
     shooter_ids: [],
     stations: sportingPreset(),
     scorecard_path: "",
+    scorecard_preview: "",
     preview: "",
     ocrBusy: false,
     ocrNote: "",
@@ -77,7 +81,9 @@ function sportingPreset() {
 }
 
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  const z = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
 }
 
 function $(sel, root = document) {
@@ -92,14 +98,6 @@ function toast(msg) {
   toast._t = setTimeout(() => {
     el.hidden = true;
   }, 2400);
-}
-
-async function api(path, opts = {}) {
-  const res = await fetch(path, opts);
-  const type = res.headers.get("content-type") || "";
-  const data = type.includes("application/json") ? await res.json() : await res.text();
-  if (!res.ok) throw new Error((data && data.error) || "Request failed");
-  return data;
 }
 
 function escapeHtml(s) {
@@ -294,7 +292,7 @@ function renderNew() {
     </div>
     <div class="card stack">
       <h2>Scan match sheet</h2>
-      <p class="muted">Photograph the paper card. OCR runs on this device’s server — no paid API key.</p>
+      <p class="muted">Photograph the paper card. OCR runs on this phone — no account or API key.</p>
       <label class="btn-dark btn-block" style="display:grid;place-items:center">Take photo
         <input class="hidden" type="file" accept="image/*" capture="environment" data-ocr="draft" />
       </label>
@@ -482,7 +480,11 @@ function renderHistory() {
             </div>`
           : ""
       }
-      <a id="export-csv" class="btn-ghost btn-block" href="/api/export.csv?${filterQuery()}">Export CSV</a>
+      <button type="button" id="export-csv" class="btn-ghost btn-block">Export CSV</button>
+      <button type="button" id="export-backup" class="btn-ghost btn-block">Export Backup (JSON)</button>
+      <label class="btn-ghost btn-block" style="display:flex">Import / Restore Backup
+        <input class="hidden" id="import-backup" type="file" accept="application/json,.json" />
+      </label>
       <button class="btn-primary btn-block" data-go="backfill">Add past round / backfill</button>
     </div>
     <div id="history-body"></div>
@@ -493,8 +495,6 @@ function renderHistory() {
 async function loadHistoryBody() {
   const body = $("#history-body");
   if (!body) return;
-  const exportLink = $("#export-csv");
-  if (exportLink) exportLink.href = `/api/export.csv?${filterQuery()}`;
   const stats = await api(`/api/stats?${filterQuery()}`);
   state.stats = stats;
   if (state.historyMode === "trends") {
@@ -618,8 +618,13 @@ function renderRoundDetail() {
 function renderShooters() {
   setTitle("Shooters");
   $("#screen").innerHTML = `
-    <div class="card">
+    <div class="card stack">
       <button class="btn-primary btn-block" id="new-shooter">Add shooter</button>
+      <button type="button" id="export-backup" class="btn-ghost btn-block">Export Backup (JSON)</button>
+      <label class="btn-ghost btn-block" style="display:flex">Import / Restore Backup
+        <input class="hidden" id="import-backup" type="file" accept="application/json,.json" />
+      </label>
+      <p class="muted small">Scores stay on this phone. Export a backup to Files or iCloud before switching devices.</p>
     </div>
     ${
       state.shooters.length
@@ -631,7 +636,7 @@ function renderShooters() {
               </button>`
             )
             .join("")
-        : `<div class="card empty"><h2>No shooters yet</h2><p class="muted">Add family, teammates, and friends. Profiles stay on this server.</p></div>`
+        : `<div class="card empty"><h2>No shooters yet</h2><p class="muted">Add family, teammates, and friends. Profiles stay on this phone.</p></div>`
     }
   `;
 }
@@ -842,13 +847,11 @@ async function runOcr(file, target) {
   bucket.ocrBusy = true;
   bucket.preview = URL.createObjectURL(file);
   render();
-  const fd = new FormData();
-  fd.append("sheet", file);
-  fd.append("completed", target === "backfill" ? "1" : "0");
   try {
-    const result = await api("/api/ocr", { method: "POST", body: fd });
-    bucket.scorecard_path = result.scorecard_path;
-    bucket.preview = result.scorecard_path;
+    const result = await api("/api/ocr", { method: "POST", file, completed: target === "backfill" });
+    bucket.scorecard_path = result.preview;
+    bucket.preview = result.preview;
+    bucket.scorecard_preview = result.preview;
     const parsed = result.parsed || {};
     if (parsed.course_name) bucket.course_name = parsed.course_name;
     if (parsed.city) bucket.city = parsed.city;
@@ -917,6 +920,19 @@ document.body.addEventListener("click", async (e) => {
   const t = e.target.closest("button, a, label");
   if (!t) return;
   try {
+
+    if (t.id === "export-csv") {
+      const csv = await api(`/api/export.csv?${filterQuery()}`);
+      downloadFile("clay-scorekeeper.csv", csv, "text/csv;charset=utf-8");
+      toast("CSV exported");
+      return;
+    }
+    if (t.id === "export-backup") {
+      const backup = await api("/api/backup");
+      downloadFile("clay-scorekeeper-backup.json", JSON.stringify(backup, null, 2), "application/json");
+      toast("Backup exported");
+      return;
+    }
     if (t.dataset.go) {
       if (t.dataset.go === "backfill") state.backfill = emptyBackfill();
       if (t.dataset.go === "new") state.draft = emptyDraft();
@@ -1156,6 +1172,20 @@ document.body.addEventListener("click", async (e) => {
 
 document.body.addEventListener("change", async (e) => {
   const t = e.target;
+  if (t.id === "import-backup" && t.files?.[0]) {
+    try {
+      const text = await t.files[0].text();
+      const payload = JSON.parse(text);
+      if (!confirm("Restore this backup? Current scores on this phone will be replaced.")) return;
+      await api("/api/backup", { method: "POST", body: payload });
+      await refreshCore();
+      toast("Backup restored");
+      render();
+    } catch (err) {
+      toast(err.message || "Could not restore that backup");
+    }
+    return;
+  }
   if (t.dataset.ocr && t.files?.[0]) {
     if (t.dataset.ocr === "draft") collectDraftFields();
     else collectBackfillFields();
@@ -1192,10 +1222,6 @@ document.body.addEventListener("change", async (e) => {
     render();
   }
 });
-
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
-}
 
 refreshCore()
   .then(() => render())

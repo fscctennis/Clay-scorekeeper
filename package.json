@@ -1,33 +1,31 @@
 {
   "name": "clay-scorekeeper",
   "version": "1.0.0",
-  "description": "Mobile PWA for scoring sporting clays and 5-stand rounds",
-  "main": "server/index.js",
+  "description": "Offline mobile PWA for scoring sporting clays and 5-stand rounds",
+  "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server/index.js",
-    "dev": "node server/index.js",
-    "wipe": "node scripts/wipe-db.js",
+    "postinstall": "node scripts/copy-tesseract.js",
+    "dev": "node scripts/copy-tesseract.js && vite",
+    "build": "node scripts/copy-tesseract.js && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
     "test": "node scripts/test-parser.js"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
-    "express": "^4.22.3",
-    "multer": "^2.5.0",
-    "sharp": "^0.34.5",
+    "@tesseract.js-data/eng": "^1.0.0",
     "tesseract.js": "^6.0.1"
+  },
+  "devDependencies": {
+    "sharp": "^0.34.5",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/fscctennis/Clay-scorekeeper.git"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/fscctennis/Clay-scorekeeper/issues"
-  },
-  "homepage": "https://github.com/fscctennis/Clay-scorekeeper#readme"
+  "homepage": "https://fscctennis.github.io/Clay-scorekeeper/"
 }

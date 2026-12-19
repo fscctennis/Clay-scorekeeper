@@ -1,4 +1,4 @@
-import { parseScorecardText } from "../server/parser.js";
+import { parseScorecardText } from "../src/parser.js";
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
